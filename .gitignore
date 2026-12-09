@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.openhands/
+scan_discord.txt
+scan_*.txt
+scan_*.html
+*.urls.txt
