@@ -18,7 +18,8 @@ sinut, ja korjaamaan ne.
   osoitetiedot, nimet, syntymäpäivät, sijaintivihjeet, työ-/koulutiedot ja
   kryptolompakot.
 - Kokoaa yhteenvedon siitä, mitä data paljastaa (yhteystiedot, tilit,
-  sijainti, elämän tiedot, tekniset tunnisteet, jakolinkit).
+  sijainti, elämän tiedot, tekniset tunnisteet, jakolinkit) ja
+  prioriteetin (korkea, keskitaso, matala).
 - Kirjoittaa tekstiraportin ja selaimessa avautuvan HTML-raportin.
 
 ## OWN-vahvistus
@@ -54,6 +55,29 @@ python3 selfaudit.py --username sinunkayttajanimesi --open
 ```
 
 Selaimessa linkit ovat napautettavia.
+
+## Kattava tarkistus ilman linkkien avaamista
+
+Linkkien avaaminen käsin on hidasta. Automaattisen katsauksen saat, kun
+pyydät dataviennin jokaisesta palvelusta ja laitat ne samaan kansioon:
+
+- Discord: Settings -> Privacy & Safety -> Request your data
+- Instagram: Accounts Center -> Your information and permissions ->
+  Download your information
+- TikTok: Settings -> Account -> Download your data
+- Google: <https://takeout.google.com/>
+- X: Settings -> Your account -> Download an archive
+
+Pura vienti ja aja:
+
+```bash
+python3 selfaudit.py --data ~/Downloads/omat_viennit --open
+```
+
+Työkalu käy kaikki tiedostot läpi ja listaa omista viesteistäsi ja
+profiileistasi löytyvät tiedot. Raportti näyttää myös prioriteetin:
+korkean tason löydöt (sähköposti, puhelin, osoite, nimi) kannattaa
+korjata ensin.
 
 ## Mitä se ei tee
 

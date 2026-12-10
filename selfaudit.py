@@ -22,7 +22,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 # Share links that carry a token identifying the account that created them.
 IDENTITY_LINKS: dict[str, tuple[str, re.Pattern[str]]] = {
@@ -408,6 +408,23 @@ def risk_group(category: str) -> str:
     return "Jakolinkit"
 
 
+HIGH_RISK = {"email", "phone", "address", "name"}
+MEDIUM_RISK = {"location", "birthday", "work", "handle", "crypto"}
+
+
+def risk_level(category: str) -> str:
+    if category in HIGH_RISK:
+        return "Korkea"
+    if category in MEDIUM_RISK or category.startswith("profile:"):
+        return "Keskitaso"
+    return "Matala"
+
+
+def summarize_levels(findings: list[Finding]) -> list[tuple[str, int]]:
+    counts = Counter(risk_level(item.category) for item in findings)
+    return [(level, counts.get(level, 0)) for level in ("Korkea", "Keskitaso", "Matala")]
+
+
 def summarize(findings: list[Finding]) -> list[tuple[str, int]]:
     counts = Counter(item.category for item in findings)
     return sorted(counts.items(), key=lambda pair: (-pair[1], category_label(pair[0])))
@@ -446,6 +463,10 @@ def write_text_report(
     if not findings:
         lines.append("Ei löydöksiä. Tarkista silti profiiliesi yksityisyysasetukset.")
     else:
+        lines.append("Prioriteetti")
+        for level, count in summarize_levels(findings):
+            lines.append(f"  {level:12} {count}")
+        lines.append("")
         lines.append("Mitä data paljastaa")
         for group, count in summarize_groups(findings):
             lines.append(f"  {group:24} {count}")
@@ -465,6 +486,10 @@ def write_text_report(
 def write_html_report(
     path: Path, source: Path, files: int, findings: list[Finding]
 ) -> None:
+    level_rows = "".join(
+        f"<tr><td>{escape(level)}</td><td>{count}</td></tr>"
+        for level, count in summarize_levels(findings)
+    )
     group_rows = "".join(
         f"<tr><td>{escape(group)}</td><td>{count}</td></tr>"
         for group, count in summarize_groups(findings)
@@ -483,6 +508,8 @@ def write_html_report(
             "</li>"
         )
     body = (
+        "<h2>Prioriteetti</h2>"
+        f"<table><tr><th>Taso</th><th>Määrä</th></tr>{level_rows}</table>"
         "<h2>Mitä data paljastaa</h2>"
         f"<table><tr><th>Ryhmä</th><th>Määrä</th></tr>{group_rows}</table>"
         "<h2>Yhteenveto</h2>"
@@ -598,7 +625,11 @@ def print_summary(findings: list[Finding]) -> None:
     if not findings:
         print("Ei löydöksiä.")
         return
-    print("Mitä data paljastaa:")
+    print("Korjaa ensin (prioriteetti):")
+    for level, count in summarize_levels(findings):
+        if count:
+            print(f"  {level:12} {count}")
+    print("\nMitä data paljastaa:")
     for group, count in summarize_groups(findings):
         print(f"  {group:24} {count}")
     print("\nTarkempi erittely:")

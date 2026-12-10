@@ -328,6 +328,27 @@ class UsernameChecklistTests(unittest.TestCase):
             self.assertEqual(len(list(out.glob("selfaudit_username_*.html"))), 1)
 
 
+class PriorityTests(unittest.TestCase):
+    def test_levels(self):
+        findings = [
+            selfaudit.Finding("email", "Sähköposti", "a@b.fi", Path("x"), 1, ""),
+            selfaudit.Finding("phone", "Puhelin", "040", Path("x"), 1, ""),
+            selfaudit.Finding("profile:github", "GitHub", "u", Path("x"), 1, ""),
+            selfaudit.Finding("link:instagram", "Instagram", "u", Path("x"), 1, ""),
+        ]
+        levels = dict(selfaudit.summarize_levels(findings))
+        self.assertEqual(levels["Korkea"], 2)
+        self.assertEqual(levels["Keskitaso"], 1)
+        self.assertEqual(levels["Matala"], 1)
+
+    def test_report_has_priority_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.txt"
+            findings = [selfaudit.Finding("email", "Sähköposti", "a@b.fi", Path("x"), 1, "")]
+            selfaudit.write_text_report(path, Path("."), 1, findings)
+            self.assertIn("Prioriteetti", path.read_text(encoding="utf-8"))
+
+
 class OpenReportTests(unittest.TestCase):
     def test_open_report_uses_available_opener(self):
         with mock.patch("selfaudit.shutil.which", return_value="/usr/bin/termux-open"), mock.patch(
