@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -73,6 +74,70 @@ class PiiTests(unittest.TestCase):
         findings = selfaudit.scan_text("Osoite: Testikatu 5, 00100 Helsinki", Path("x.txt"))
         self.assertTrue(any(item.category == "address" for item in findings), findings)
 
+    def test_phone_at_end_of_sentence_is_detected(self):
+        findings = selfaudit.scan_text("Soita +358 40 123 4567.", Path("x.txt"))
+        self.assertTrue(any(item.category == "phone" for item in findings), findings)
+
+
+class IdentitySurfaceTests(unittest.TestCase):
+    def test_profile_links_are_detected(self):
+        samples = {
+            "instagram": "https://www.instagram.com/matti_meikalainen",
+            "tiktok": "https://www.tiktok.com/@mattimeik",
+            "x": "https://x.com/mattimeik",
+            "github": "https://github.com/mattimeik",
+            "gitlab": "https://gitlab.com/mattimeik",
+            "reddit": "https://www.reddit.com/user/mattimeik",
+            "youtube": "https://www.youtube.com/@mattimeik",
+            "twitch": "https://www.twitch.tv/mattimeik",
+            "steam": "https://steamcommunity.com/id/mattimeik",
+            "telegram": "https://t.me/mattimeik",
+            "snapchat": "https://www.snapchat.com/add/mattimeik",
+            "linkedin": "https://www.linkedin.com/in/matti-meikalainen",
+            "discord": "https://discord.com/users/123456789012345678",
+        }
+        for key, url in samples.items():
+            with self.subTest(site=key):
+                findings = selfaudit.scan_text(f"profiili {url}", Path("x.txt"))
+                self.assertTrue(
+                    any(item.category == f"profile:{key}" and item.match == url for item in findings),
+                    findings,
+                )
+
+    def test_handle_is_detected_but_email_is_not(self):
+        findings = selfaudit.scan_text("mun käyttäjänimi on @mattimeik", Path("x.txt"))
+        self.assertTrue(
+            any(item.category == "handle" and item.match == "@mattimeik" for item in findings),
+            findings,
+        )
+        findings = selfaudit.scan_text("maili matti@example.fi", Path("x.txt"))
+        self.assertFalse(any(item.category == "handle" for item in findings), findings)
+
+    def test_birthday_location_work_and_crypto(self):
+        text = (
+            "Syntymäpäivä 12.5.1995. Asun Helsingissä. Työskentelen Example Oy:ssä. "
+            "BTC bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq "
+            "ETH 0x52908400098527886E0F7030069857D2E4169EE7"
+        )
+        findings = selfaudit.scan_text(text, Path("x.txt"))
+        categories = {item.category for item in findings}
+        for expected in ("birthday", "location", "work", "crypto"):
+            self.assertIn(expected, categories, findings)
+
+    def test_name_is_detected(self):
+        findings = selfaudit.scan_text(
+            "Olen Matti Meikäläinen ja asun Helsingissä.", Path("x.txt")
+        )
+        self.assertTrue(
+            any(item.category == "name" and item.match == "Matti Meikäläinen" for item in findings),
+            findings,
+        )
+        findings = selfaudit.scan_text("nimeni on Matti", Path("x.txt"))
+        self.assertTrue(
+            any(item.category == "name" and item.match == "Matti" for item in findings),
+            findings,
+        )
+
 
 class ScanPathTests(unittest.TestCase):
     def test_directory_scan_counts_files_and_dedupes(self):
@@ -137,7 +202,7 @@ class MainTests(unittest.TestCase):
             data.write_text("alice@example.com\n", encoding="utf-8")
             out = Path(tmp) / "out"
 
-            code = selfaudit.main(["--data", str(data), "--outdir", str(out)])
+            code = selfaudit.main(["--data", str(data), "--outdir", str(out), "--own"])
 
             self.assertEqual(code, 0)
             self.assertEqual(len(list(out.glob("selfaudit_*.txt"))), 1)
@@ -149,7 +214,7 @@ class MainTests(unittest.TestCase):
             data.write_text("alice@example.com\n", encoding="utf-8")
             out = Path(tmp) / "out"
 
-            code = selfaudit.main(["--data", str(data), "--outdir", str(out), "--no-html"])
+            code = selfaudit.main(["--data", str(data), "--outdir", str(out), "--own", "--no-html"])
 
             self.assertEqual(code, 0)
             self.assertEqual(len(list(out.glob("selfaudit_*.txt"))), 1)
@@ -167,6 +232,69 @@ class MainTests(unittest.TestCase):
         text = buffer.getvalue()
         for needle in ("haveibeenpwned.com", "takeout.google.com", "Request your data"):
             self.assertIn(needle, text)
+
+
+class OwnConfirmationTests(unittest.TestCase):
+    def _data(self, tmp):
+        data = Path(tmp) / "messages.txt"
+        data.write_text("alice@example.com\n", encoding="utf-8")
+        return data
+
+    def test_wrong_answer_does_not_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._data(tmp)
+            out = Path(tmp) / "out"
+            with mock.patch("builtins.input", return_value="NO"), contextlib.redirect_stdout(
+                io.StringIO()
+            ):
+                code = selfaudit.main(["--data", str(data), "--outdir", str(out)])
+            self.assertEqual(code, 2)
+            self.assertFalse(out.exists())
+
+    def test_own_answer_scans(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = self._data(tmp)
+            out = Path(tmp) / "out"
+            with mock.patch("builtins.input", return_value="OWN"), contextlib.redirect_stdout(
+                io.StringIO()
+            ):
+                code = selfaudit.main(["--data", str(data), "--outdir", str(out)])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(list(out.glob("selfaudit_*.txt"))), 1)
+
+    def test_demo_prints_stay_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                code = selfaudit.main(["--demo", "--outdir", str(out)])
+            self.assertEqual(code, 0)
+            self.assertIn("Pysy turvassa", buffer.getvalue())
+            self.assertTrue(list(out.glob("selfaudit_*.txt")))
+
+    def test_text_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = selfaudit.main(["--text", "maili matti@example.fi", "--outdir", str(out)])
+            self.assertEqual(code, 0)
+            self.assertTrue(list(out.glob("selfaudit_*.txt")))
+
+
+class GroupSummaryTests(unittest.TestCase):
+    def test_groups(self):
+        findings = [
+            selfaudit.Finding("email", "Sähköposti", "a@b.fi", Path("x"), 1, ""),
+            selfaudit.Finding("profile:github", "GitHub-profiili", "u", Path("x"), 1, ""),
+            selfaudit.Finding("handle", "Käyttäjänimi", "@u", Path("x"), 1, ""),
+            selfaudit.Finding("ipv4", "IPv4-osoite", "1.2.3.4", Path("x"), 1, ""),
+            selfaudit.Finding("link:instagram", "Instagram", "u", Path("x"), 1, ""),
+        ]
+        groups = dict(selfaudit.summarize_groups(findings))
+        self.assertEqual(groups["Yhteystiedot"], 1)
+        self.assertEqual(groups["Tilit ja käyttäjänimet"], 2)
+        self.assertEqual(groups["Tekniset tunnisteet"], 1)
+        self.assertEqual(groups["Jakolinkit"], 1)
 
 
 if __name__ == "__main__":

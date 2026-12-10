@@ -104,6 +104,81 @@ IDENTITY_LINKS: dict[str, tuple[str, re.Pattern[str]]] = {
     ),
 }
 
+PROFILE_LINKS: dict[str, tuple[str, re.Pattern[str]]] = {
+    "instagram": (
+        "Instagram-profiili",
+        re.compile(r'https?://(?:www\.)?instagram\.com/(?!p/|reel/|reels/|stories/|tv/|explore/)[A-Za-z0-9_.]+'),
+    ),
+    "tiktok": (
+        "TikTok-profiili",
+        re.compile(r'https?://(?:www\.)?tiktok\.com/@[A-Za-z0-9_.]+'),
+    ),
+    "x": (
+        "X/Twitter-profiili",
+        re.compile(r'https?://(?:www\.)?(?:x|twitter)\.com/(?!i/|home|search|intent/)[A-Za-z0-9_]{1,15}'),
+    ),
+    "github": (
+        "GitHub-profiili",
+        re.compile(r'https?://(?:www\.)?github\.com/[A-Za-z0-9-]+'),
+    ),
+    "gitlab": (
+        "GitLab-profiili",
+        re.compile(r'https?://gitlab\.com/[A-Za-z0-9_-]+'),
+    ),
+    "reddit": (
+        "Reddit-profiili",
+        re.compile(r'https?://(?:www\.)?reddit\.com/user/[A-Za-z0-9_-]+'),
+    ),
+    "youtube": (
+        "YouTube-kanava",
+        re.compile(r'https?://(?:www\.)?youtube\.com/@[A-Za-z0-9_.-]+'),
+    ),
+    "twitch": (
+        "Twitch-profiili",
+        re.compile(r'https?://(?:www\.)?twitch\.tv/[A-Za-z0-9_]+'),
+    ),
+    "steam": (
+        "Steam-profiili",
+        re.compile(r'https?://steamcommunity\.com/(?:id|profiles)/[A-Za-z0-9_/-]+'),
+    ),
+    "telegram": (
+        "Telegram-profiili",
+        re.compile(r'https?://t\.me/(?!joinchat/)[A-Za-z0-9_]{4,32}'),
+    ),
+    "snapchat": (
+        "Snapchat-profiili",
+        re.compile(r'https?://(?:www\.)?snapchat\.com/add/[A-Za-z0-9_.-]+'),
+    ),
+    "linkedin": (
+        "LinkedIn-profiili",
+        re.compile(r'https?://(?:www\.)?linkedin\.com/in/[A-Za-z0-9_%-]+'),
+    ),
+    "discord": (
+        "Discord-käyttäjä",
+        re.compile(r'https?://discord\.com/users/\d+'),
+    ),
+}
+
+HANDLE = re.compile(r"(?<![\w.@])@[A-Za-z0-9_]{2,32}(?![\w])")
+NAME_HINT = re.compile(
+    r"(?i:\bnimeni on|\bmy name is)\s+([A-ZÄÖÅ][a-zäöå]{1,}(?:\s+[A-ZÄÖÅ][a-zäöå]{1,})*)"
+    r"|(?i:\bolen|\bI am|\bI'm)\s+([A-ZÄÖÅ][a-zäöå]{1,}\s+[A-ZÄÖÅ][a-zäöå]{1,})"
+)
+BIRTHDAY_HINT = re.compile(
+    r"\b(?:syntymäpäivä|syntymäaika|syntynyt|birthday|born|date of birth|dob)\b",
+    re.IGNORECASE,
+)
+LOCATION_HINT = re.compile(
+    r"\b(?:asun|asuu|asumme|kotikaupunki|kotikaupungissani|I live in|living in|live in|moved to|muutin)\b",
+    re.IGNORECASE,
+)
+WORK_HINT = re.compile(
+    r"\b(?:työskentelen|töissä|opiskelen|koulussa|yliopistossa|ammattikorkeakoulussa|work at|I work|study at|university|college)\b",
+    re.IGNORECASE,
+)
+CRYPTO_BTC = re.compile(r"\b(?:bc1[a-zA-HJ-NP-Z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
+CRYPTO_ETH = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
+
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 IPV4 = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 PHONE = re.compile(
@@ -122,6 +197,13 @@ ADVICE = {
     "phone": "Poista puhelinnumero julkisista viesteistä ja profiileista.",
     "ipv4": "Poista IP-osoite; se voi paljastaa sijaintisi tai verkkosi.",
     "address": "Tarkista, ettei osoitetieto näy julkisesti. Poista tai yleistä se.",
+    "handle": "Tarkista, mitä käyttäjänimelläsi löytyy hakukoneista. Vaihda nimi, jos se yhdistää liikaa.",
+    "name": "Harkitse, tarvitseeko koko nimesi näkyä julkisesti. Käytä tarvittaessa etunimeä.",
+    "birthday": "Poista syntymäaika julkisista viesteistä; se auttaa tunnistamaan sinut.",
+    "location": "Vältä kertomasta kotikaupunkia tai asuinaluetta julkisesti.",
+    "work": "Harkitse, tarvitseeko työ- tai koulutietosi näkyä julkisesti.",
+    "crypto": "Älä julkaise lompakko-osoitetta, jos et halua sen yhdistyvän sinuun.",
+    "profile": "Käy profiilin yksityisyysasetukset läpi ja rajaa, kuka näkee tiedot.",
     "link": "Näissä linkeissä on jakaja-/seurantatunniste. Kopioi puhdas URL tai poista viesti.",
 }
 
@@ -153,23 +235,36 @@ def _phone_in_context(line: str, match: re.Match[str]) -> bool:
     before = line[start - 1] if start else ""
     after = line[end] if end < len(line) else ""
     # Fractional seconds ("44.000000+00:00") and dotted version strings.
-    if before and before in ":.T":
+    if before and before in ":T":
         return False
-    if after and after in ".:+Z":
+    if before == "." and start >= 2 and line[start - 2].isdigit():
+        return False
+    if after and after in ":+Z":
+        return False
+    if after == "." and end + 1 < len(line) and line[end + 1].isdigit():
         return False
     return True
 
 
-def read_text(path: Path, max_bytes: int) -> str | None:
+def iter_text_lines(path: Path, max_bytes: int):
     try:
         if path.stat().st_size > max_bytes:
             return None
-        raw = path.read_bytes()
+        with path.open("rb") as probe:
+            if b"\x00" in probe.read(8192):
+                return None
+        handle = path.open("r", encoding="utf-8", errors="replace")
     except OSError:
         return None
-    if b"\x00" in raw:
-        return None
-    return raw.decode("utf-8", errors="replace")
+
+    def lines():
+        with handle:
+            for line in handle:
+                if "\x00" in line:
+                    return
+                yield line.rstrip("\n")
+
+    return lines()
 
 
 def iter_files(root: Path):
@@ -184,13 +279,26 @@ def iter_files(root: Path):
         yield path
 
 
-def scan_text(text: str, path: Path) -> list[Finding]:
+def _handle_in_context(line: str, match: re.Match[str]) -> bool:
+    return not re.search(r"https?://\S*$", line[: match.start()])
+
+
+def scan_lines(lines, path: Path) -> list[Finding]:
     findings: list[Finding] = []
-    for lineno, line in enumerate(text.splitlines(), 1):
+    for lineno, line in enumerate(lines, 1):
         context = line.strip()[:300]
         for key, (label, regex) in IDENTITY_LINKS.items():
             for match in regex.finditer(line):
                 findings.append(Finding(f"link:{key}", label, match.group(0), path, lineno, context))
+        for key, (label, regex) in PROFILE_LINKS.items():
+            for match in regex.finditer(line):
+                findings.append(Finding(f"profile:{key}", label, match.group(0), path, lineno, context))
+        for match in HANDLE.finditer(line):
+            if _handle_in_context(line, match):
+                findings.append(Finding("handle", "Käyttäjänimi", match.group(0), path, lineno, context))
+        for match in NAME_HINT.finditer(line):
+            name = match.group(1) or match.group(2)
+            findings.append(Finding("name", "Mahdollinen nimi", name, path, lineno, context))
         for match in EMAIL.finditer(line):
             findings.append(Finding("email", "Sähköposti", match.group(0), path, lineno, context))
         for match in IPV4.finditer(line):
@@ -198,9 +306,23 @@ def scan_text(text: str, path: Path) -> list[Finding]:
         for match in PHONE.finditer(line):
             if _valid_phone(match.group(0)) and _phone_in_context(line, match):
                 findings.append(Finding("phone", "Puhelinnumero", match.group(0), path, lineno, context))
+        for match in CRYPTO_BTC.finditer(line):
+            findings.append(Finding("crypto", "Bitcoin-lompakko", match.group(0), path, lineno, context))
+        for match in CRYPTO_ETH.finditer(line):
+            findings.append(Finding("crypto", "Ethereum-lompakko", match.group(0), path, lineno, context))
         if ADDRESS_HINT.search(line) and re.search(r"\d", line):
             findings.append(Finding("address", "Mahdollinen osoite", context, path, lineno, context))
+        if BIRTHDAY_HINT.search(line) and re.search(r"\d", line):
+            findings.append(Finding("birthday", "Syntymäpäivä", context, path, lineno, context))
+        if LOCATION_HINT.search(line):
+            findings.append(Finding("location", "Mahdollinen sijainti", context, path, lineno, context))
+        if WORK_HINT.search(line):
+            findings.append(Finding("work", "Työ/koulu", context, path, lineno, context))
     return findings
+
+
+def scan_text(text: str, path: Path) -> list[Finding]:
+    return scan_lines(text.splitlines(), path)
 
 
 def dedupe(findings: list[Finding]) -> list[Finding]:
@@ -218,23 +340,45 @@ def scan_path(root: Path, max_bytes: int) -> tuple[list[Finding], int]:
     findings: list[Finding] = []
     files = 0
     for path in iter_files(root):
-        text = read_text(path, max_bytes)
-        if text is None:
+        lines = iter_text_lines(path, max_bytes)
+        if lines is None:
             continue
         files += 1
-        findings.extend(scan_text(text, path))
+        findings.extend(scan_lines(lines, path))
     return dedupe(findings), files
 
 
 def category_label(category: str) -> str:
     if category.startswith("link:"):
         return IDENTITY_LINKS[category.split(":", 1)[1]][0]
+    if category.startswith("profile:"):
+        return PROFILE_LINKS[category.split(":", 1)[1]][0]
     return {
         "email": "Sähköposti",
         "phone": "Puhelinnumero",
         "ipv4": "IPv4-osoite",
         "address": "Mahdollinen osoite",
+        "handle": "Käyttäjänimi",
+        "name": "Mahdollinen nimi",
+        "birthday": "Syntymäpäivä",
+        "location": "Mahdollinen sijainti",
+        "work": "Työ/koulu",
+        "crypto": "Kryptolompakko",
     }[category]
+
+
+def risk_group(category: str) -> str:
+    if category in {"email", "phone"}:
+        return "Yhteystiedot"
+    if category.startswith("profile:") or category == "handle":
+        return "Tilit ja käyttäjänimet"
+    if category in {"address", "location"}:
+        return "Sijainti"
+    if category in {"birthday", "work", "name"}:
+        return "Elämän tiedot"
+    if category in {"ipv4", "crypto"}:
+        return "Tekniset tunnisteet"
+    return "Jakolinkit"
 
 
 def summarize(findings: list[Finding]) -> list[tuple[str, int]]:
@@ -242,8 +386,17 @@ def summarize(findings: list[Finding]) -> list[tuple[str, int]]:
     return sorted(counts.items(), key=lambda pair: (-pair[1], category_label(pair[0])))
 
 
+def summarize_groups(findings: list[Finding]) -> list[tuple[str, int]]:
+    counts = Counter(risk_group(item.category) for item in findings)
+    return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+
+
 def advice_for(category: str) -> str:
-    return ADVICE["link"] if category.startswith("link:") else ADVICE[category]
+    if category.startswith("link:"):
+        return ADVICE["link"]
+    if category.startswith("profile:"):
+        return ADVICE["profile"]
+    return ADVICE[category]
 
 
 def report_header(source: Path, files: int, findings: list[Finding]) -> list[str]:
@@ -266,6 +419,10 @@ def write_text_report(
     if not findings:
         lines.append("Ei löydöksiä. Tarkista silti profiiliesi yksityisyysasetukset.")
     else:
+        lines.append("Mitä data paljastaa")
+        for group, count in summarize_groups(findings):
+            lines.append(f"  {group:24} {count}")
+        lines.append("")
         lines.append("Yhteenveto")
         for category, count in summarize(findings):
             lines.append(f"  {category_label(category):24} {count}")
@@ -281,6 +438,10 @@ def write_text_report(
 def write_html_report(
     path: Path, source: Path, files: int, findings: list[Finding]
 ) -> None:
+    group_rows = "".join(
+        f"<tr><td>{escape(group)}</td><td>{count}</td></tr>"
+        for group, count in summarize_groups(findings)
+    )
     rows = "".join(
         f"<tr><td>{escape(category_label(category))}</td><td>{count}</td></tr>"
         for category, count in summarize(findings)
@@ -295,6 +456,8 @@ def write_html_report(
             "</li>"
         )
     body = (
+        "<h2>Mitä data paljastaa</h2>"
+        f"<table><tr><th>Ryhmä</th><th>Määrä</th></tr>{group_rows}</table>"
         "<h2>Yhteenveto</h2>"
         f"<table><tr><th>Ryhmä</th><th>Määrä</th></tr>{rows}</table>"
         "<h2>Löydökset</h2>"
@@ -319,6 +482,40 @@ Tiedostoja: {files} · Löydöksiä: {len(findings)}</p>
     path.write_text(html, encoding="utf-8")
 
 
+OWN_NOTICE = """
+Tämä työkalu lukee vain paikallisen dataviennin. Käytä sitä vain omaan
+dataasi. Älä kerää tai tallenna muiden ihmisten tietoja.
+"""
+
+DEMO_TEXT = """Hei! Olen Matti Meikäläinen ja asun Helsingissä.
+Sähköposti: matti.meikalainen@example.fi, puhelin +358 40 123 4567.
+Instagram: https://www.instagram.com/matti_meikalainen/?igsh=abc
+Käyttäjänimeni on @mattimeik. Syntymäpäivä 12.5.1995.
+Työskentelen Example Oy:ssä. GitHub: https://github.com/mattimeik
+"""
+
+
+def confirm_own() -> bool:
+    print(OWN_NOTICE.strip())
+    try:
+        answer = input("Kirjoita OWN vahvistaaksesi, että data on sinun: ").strip()
+    except EOFError:
+        return False
+    return answer.upper() == "OWN"
+
+
+def print_summary(findings: list[Finding]) -> None:
+    if not findings:
+        print("Ei löydöksiä.")
+        return
+    print("Mitä data paljastaa:")
+    for group, count in summarize_groups(findings):
+        print(f"  {group:24} {count}")
+    print("\nTarkempi erittely:")
+    for category, count in summarize(findings):
+        print(f"  {category_label(category):24} {count}")
+
+
 def print_guide() -> None:
     print(
         """selfaudit - tarkista oma digitaalinen jalanjälkesi
@@ -337,6 +534,11 @@ Takeout). Näin työkalua ei voi käyttää muiden ihmisten tarkkailuun.
 
 2. Aja tarkistus vientikansiolle
    selfaudit --data ~/Downloads/discord_data
+
+   Työkalu kysyy OWN-vahvistuksen. Voit ohittaa sen --own-valitsimella.
+   Kokeile ensin ilman omaa dataa:
+   selfaudit --demo
+   selfaudit --text "maili minun@example.fi"
 
 3. Käy löydökset läpi ja korjaa
    - poista tai muokkaa viestit, joissa on jakolinkki tai henkilötieto
@@ -371,13 +573,20 @@ def build_parser() -> argparse.ArgumentParser:
         description="Tarkista oma datavienti henkilötiedoista ja identiteetin vuotavista linkeistä.",
     )
     parser.add_argument("--data", type=Path, help="Oman dataviennin tiedosto tai kansio")
+    parser.add_argument(
+        "--own",
+        action="store_true",
+        help="Vahvista, että data on sinun (ohittaa OWN-kyselyn)",
+    )
+    parser.add_argument("--demo", action="store_true", help="Aja mukana tulevalla esimerkkidatalla")
+    parser.add_argument("--text", help="Skannaa yksi tekstipätkä")
     parser.add_argument("--outdir", type=Path, help="Raporttien kansio")
     parser.add_argument("--no-html", action="store_true", help="Älä kirjoita HTML-raporttia")
     parser.add_argument(
         "--max-file-mb",
         type=float,
-        default=25.0,
-        help="Ohita tätä suuremmat tiedostot (oletus 25 MB)",
+        default=100.0,
+        help="Ohita tätä suuremmat tiedostot (oletus 100 MB)",
     )
     parser.add_argument("--guide", action="store_true", help="Näytä tarkistuslista")
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
@@ -386,16 +595,31 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.guide or not args.data:
+    if args.guide:
         print_guide()
-        return 0 if args.guide else 2
+        return 0
 
-    source = args.data.expanduser()
-    if not source.exists():
-        print(f"Polkua ei löytynyt: {source}", file=sys.stderr)
-        return 2
+    if args.demo:
+        source = Path("<demo>")
+        findings = scan_text(DEMO_TEXT, Path("demo.txt"))
+        files = 1
+    elif args.text is not None:
+        source = Path("<text>")
+        findings = scan_text(args.text, Path("text"))
+        files = 1
+    else:
+        if not args.data:
+            print_guide()
+            return 2
+        source = args.data.expanduser()
+        if not source.exists():
+            print(f"Polkua ei löytynyt: {source}", file=sys.stderr)
+            return 2
+        if not args.own and not confirm_own():
+            print("Skannausta ei ajettu. Vahvista omistus sanalla OWN.", file=sys.stderr)
+            return 2
+        findings, files = scan_path(source, int(args.max_file_mb * 1024 * 1024))
 
-    findings, files = scan_path(source, int(args.max_file_mb * 1024 * 1024))
     outdir = (args.outdir or default_outdir()).expanduser()
     outdir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -404,8 +628,7 @@ def main(argv: list[str] | None = None) -> int:
     write_text_report(text_path, source, files, findings)
 
     print(f"Tiedostoja: {files} · Löydöksiä: {len(findings)}")
-    for category, count in summarize(findings):
-        print(f"  {category_label(category):24} {count}")
+    print_summary(findings)
     print(f"\nTekstiraportti: {text_path}")
 
     if not args.no_html:
@@ -414,6 +637,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"HTML-raportti : {html_path}")
 
     print("\nRaportti sisältää henkilötietoja. Poista se, kun olet korjannut löydökset.")
+    print("Pysy turvassa! / Stay safe!")
     return 0
 
 

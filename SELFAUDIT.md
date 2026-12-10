@@ -11,9 +11,27 @@ sinut, ja korjaamaan ne.
   Facebook `?mibextid=`, ChatGPT/Claude-jakolinkit, Pinterest, Suno,
   Telegram, SharePointin `personal`-polut, Substack, Notion, Google
   Docs/Drive, GitHub/GitLab-commitit, LinkedIn, Hugging Face).
-- Etsii sähköpostit, puhelinnumerot, IPv4-osoitteet ja mahdolliset
-  osoitetiedot.
+- Etsii profiililinkit (Instagram, TikTok, X, GitHub, GitLab, Reddit,
+  YouTube, Twitch, Steam, Telegram, Snapchat, LinkedIn, Discord) ja
+  `@käyttäjänimet`.
+- Etsii sähköpostit, puhelinnumerot, IPv4-osoitteet, mahdolliset
+  osoitetiedot, nimet, syntymäpäivät, sijaintivihjeet, työ-/koulutiedot ja
+  kryptolompakot.
+- Kokoaa yhteenvedon siitä, mitä data paljastaa (yhteystiedot, tilit,
+  sijainti, elämän tiedot, tekniset tunnisteet, jakolinkit).
 - Kirjoittaa tekstiraportin ja selaimessa avautuvan HTML-raportin.
+
+## OWN-vahvistus
+
+Ennen kuin työkalu lukee oman dataviennin, se pyytää vahvistuksen:
+
+```
+Kirjoita OWN vahvistaaksesi, että data on sinun:
+```
+
+Vahvistus on muistutus siitä, että työkalu on tarkoitettu vain omaan
+dataan. Se ei ole tekninen suoja, vaan osa käyttöehtoja. Automaatiossa
+voit ohittaa kyselyn `--own`-valitsimella.
 
 ## Mitä se ei tee
 
@@ -37,26 +55,39 @@ Siksi sitä ei voi kääntää toisten ihmisten tarkkailuun.
 #    X: Settings -> Your account -> Download an archive
 
 # 2. Aja tarkistus vientikansiolle
+#    Työkalu kysyy OWN-vahvistuksen.
 python3 selfaudit.py --data ~/Downloads/discord_data
 
 # 3. Raportit
 #    ~/selfaudit-results/selfaudit_YYYYMMDD_HHMMSS.txt
 #    ~/selfaudit-results/selfaudit_YYYYMMDD_HHMMSS.html
 
+# Kokeile ilman omaa dataa
+python3 selfaudit.py --demo
+python3 selfaudit.py --text "maili minun@example.fi"
+
 # Tarkistuslista ilman skannausta
 python3 selfaudit.py --guide
 ```
 
 Termuxissa raportit menevät `~/storage/shared/Download/selfaudit/`, jos
-jaettu tallennustila on käytössä.
+jaettu tallennustila on käytössä. Voit ajaa työkalun myös ilman
+virtuaaliympäristöä:
+
+```bash
+./selfaudit.sh --demo
+```
 
 Valitsimet:
 
 ```
 --data POLKU       Oman dataviennin tiedosto tai kansio
+--own              Vahvista, että data on sinun (ohittaa OWN-kyselyn)
+--demo             Aja mukana tulevalla esimerkkidatalla
+--text TEKSTI      Skannaa yksi tekstipätkä
 --outdir POLKU     Raporttien kansio
 --no-html          Vain tekstiraportti
---max-file-mb N    Ohita tätä suuremmat tiedostot (oletus 25)
+--max-file-mb N    Ohita tätä suuremmat tiedostot (oletus 100)
 --guide            Näytä tarkistuslista
 --version          Versio
 ```
