@@ -14,6 +14,11 @@ joka yrittää selvittää niistä oikean henkilöllisyyden.
 > Toisten ihmisten seuraaminen ilman lupaa voi rikkoa Discordin käyttöehtoja
 > ja yksityisyyslainsäädäntöä. Käytä vastuullisesti.
 
+> **Itsetarkistus.** Jos haluat vain tarkistaa, mitä omat viestisi
+> paljastavat, käytä erillistä `selfaudit.py`-työkalua (ks.
+> [SELFAUDIT.md](SELFAUDIT.md)). Se lukee vain oman datavientisi eikä hae
+> muita ihmisiä.
+
 ## Mikä tässä on helpompaa kuin alkuperäisessä?
 
 - **Interaktiivinen valikko** – ei tarvitse muistaa komentorivivaihtoehtoja.
