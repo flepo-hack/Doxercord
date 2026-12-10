@@ -68,11 +68,21 @@ pyydät dataviennin jokaisesta palvelusta ja laitat ne samaan kansioon:
 - Google: <https://takeout.google.com/>
 - X: Settings -> Your account -> Download an archive
 
-Pura vienti ja aja:
+Vientejä ei tarvitse purkaa. Laita ZIP-tiedostot Lataukset-kansioon ja
+aja:
 
 ```bash
-python3 selfaudit.py --data ~/Downloads/omat_viennit --open
+python3 selfaudit.py --quick --open
 ```
+
+Tai osoita suoraan vientiin:
+
+```bash
+python3 selfaudit.py --data ~/Downloads/discord_data.zip --open
+```
+
+Työkalu lukee myös ZIP-tiedostot suoraan. Ei 40 sovellusta, ei kansioiden
+järjestelyä: riittää, että vienti on ladattu.
 
 Työkalu käy kaikki tiedostot läpi ja listaa omista viesteistäsi ja
 profiileistasi löytyvät tiedot. Raportti näyttää myös prioriteetin:
@@ -128,7 +138,8 @@ virtuaaliympäristöä:
 Valitsimet:
 
 ```
---data POLKU       Oman dataviennin tiedosto tai kansio
+--data POLKU       Oman dataviennin tiedosto tai kansio (myös .zip)
+--quick            Skannaa Lataukset-kansio
 --username NIMI    Tarkistuslista omalle käyttäjänimelle (ei hae tietoja)
 --own              Vahvista, että data on sinun (ohittaa OWN-kyselyn)
 --demo             Aja mukana tulevalla esimerkkidatalla

@@ -3,6 +3,7 @@ import contextlib
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -157,6 +158,24 @@ class ScanPathTests(unittest.TestCase):
             self.assertEqual(len(emails), 2)
             self.assertEqual({item.match for item in emails}, {"alice@example.com", "bob@example.com"})
 
+    def test_zip_export_is_scanned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = Path(tmp) / "export.zip"
+            with zipfile.ZipFile(zip_path, "w") as archive:
+                archive.writestr("messages/messages.txt", "maili alice@example.com\n")
+                archive.writestr("photo.jpg", b"\x00\x01\x02")
+
+            findings, files = selfaudit.scan_path(zip_path, 1024 * 1024)
+
+            self.assertEqual(files, 1)
+            self.assertTrue(
+                any(
+                    item.category == "email" and item.match == "alice@example.com"
+                    for item in findings
+                ),
+                findings,
+            )
+
 
 class ReportTests(unittest.TestCase):
     def test_text_and_html_reports_are_written(self):
@@ -219,6 +238,21 @@ class MainTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(len(list(out.glob("selfaudit_*.txt"))), 1)
             self.assertEqual(list(out.glob("selfaudit_*.html")), [])
+
+    def test_quick_scans_downloads_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            downloads = Path(tmp) / "Download"
+            downloads.mkdir()
+            (downloads / "messages.txt").write_text("alice@example.com\n", encoding="utf-8")
+            out = Path(tmp) / "out"
+
+            with mock.patch(
+                "selfaudit.default_downloads_dir", return_value=downloads
+            ), contextlib.redirect_stdout(io.StringIO()):
+                code = selfaudit.main(["--quick", "--own", "--outdir", str(out)])
+
+            self.assertEqual(code, 0)
+            self.assertEqual(len(list(out.glob("selfaudit_*.txt"))), 1)
 
     def test_missing_path_returns_error(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -12,17 +12,19 @@ delete the report.
 from __future__ import annotations
 
 import argparse
+import io
 import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from html import escape
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 # Share links that carry a token identifying the account that created them.
 IDENTITY_LINKS: dict[str, tuple[str, re.Pattern[str]]] = {
@@ -363,10 +365,40 @@ def dedupe(findings: list[Finding]) -> list[Finding]:
     return unique
 
 
+def scan_zip(path: Path, max_bytes: int) -> tuple[list[Finding], int]:
+    findings: list[Finding] = []
+    files = 0
+    try:
+        with zipfile.ZipFile(path) as archive:
+            for info in archive.infolist():
+                if info.is_dir() or info.file_size > max_bytes:
+                    continue
+                try:
+                    with archive.open(info) as raw:
+                        if b"\x00" in raw.read(8192):
+                            continue
+                        raw.seek(0)
+                        text = io.TextIOWrapper(raw, encoding="utf-8", errors="replace")
+                        files += 1
+                        findings.extend(
+                            scan_lines(text, Path(f"{path.name}:{info.filename}"))
+                        )
+                except (OSError, RuntimeError):
+                    continue
+    except (OSError, zipfile.BadZipFile):
+        return [], 0
+    return findings, files
+
+
 def scan_path(root: Path, max_bytes: int) -> tuple[list[Finding], int]:
     findings: list[Finding] = []
     files = 0
     for path in iter_files(root):
+        if path.suffix.lower() == ".zip":
+            zip_findings, zip_files = scan_zip(path, max_bytes)
+            findings.extend(zip_findings)
+            files += zip_files
+            continue
         lines = iter_text_lines(path, max_bytes)
         if lines is None:
             continue
@@ -656,6 +688,9 @@ Takeout). Näin työkalua ei voi käyttää muiden ihmisten tarkkailuun.
 2. Aja tarkistus vientikansiolle
    selfaudit --data ~/Downloads/discord_data
 
+   ZIP-vienti kelpaa suoraan, ja Lataukset-kansion voi skannata yhdellä:
+   selfaudit --quick
+
    Työkalu kysyy OWN-vahvistuksen. Voit ohittaa sen --own-valitsimella.
    Kokeile ensin ilman omaa dataa:
    selfaudit --demo
@@ -687,6 +722,16 @@ yksityiskohtia, ei kerätä niitä yhteen.
     )
 
 
+def default_downloads_dir() -> Path:
+    shared = Path.home() / "storage" / "shared" / "Download"
+    if shared.is_dir():
+        return shared
+    downloads = Path.home() / "Downloads"
+    if downloads.is_dir():
+        return downloads
+    return Path.home()
+
+
 def default_outdir() -> Path:
     shared = Path.home() / "storage" / "shared"
     if shared.is_dir():
@@ -700,6 +745,11 @@ def build_parser() -> argparse.ArgumentParser:
         description="Tarkista oma datavienti henkilötiedoista ja identiteetin vuotavista linkeistä.",
     )
     parser.add_argument("--data", type=Path, help="Oman dataviennin tiedosto tai kansio")
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="Skannaa Lataukset-kansio (Termux: ~/storage/shared/Download)",
+    )
     parser.add_argument(
         "--username",
         help="Tee tarkistuslista omalle käyttäjänimelle (ei hae tietoja)",
@@ -773,10 +823,13 @@ def main(argv: list[str] | None = None) -> int:
         findings = scan_text(args.text, Path("text"))
         files = 1
     else:
-        if not args.data:
+        if args.quick:
+            source = default_downloads_dir()
+        elif args.data:
+            source = args.data.expanduser()
+        else:
             print_guide()
             return 2
-        source = args.data.expanduser()
         if not source.exists():
             print(f"Polkua ei löytynyt: {source}", file=sys.stderr)
             return 2
