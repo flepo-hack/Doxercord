@@ -17,7 +17,8 @@ joka yrittää selvittää niistä oikean henkilöllisyyden.
 > **Itsetarkistus.** Jos haluat vain tarkistaa, mitä omat viestisi
 > paljastavat, käytä erillistä `selfaudit.py`-työkalua (ks.
 > [SELFAUDIT.md](SELFAUDIT.md)). Se lukee vain oman datavientisi eikä hae
-> muita ihmisiä.
+> muita ihmisiä. `--username` tekee tarkistuslistan omista profiileista;
+> sekään ei hae tietoja.
 
 ## Mikä tässä on helpompaa kuin alkuperäisessä?
 

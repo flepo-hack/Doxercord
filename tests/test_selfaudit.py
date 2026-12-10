@@ -297,5 +297,36 @@ class GroupSummaryTests(unittest.TestCase):
         self.assertEqual(groups["Jakolinkit"], 1)
 
 
+class UsernameChecklistTests(unittest.TestCase):
+    def test_build_rows(self):
+        rows = selfaudit.build_username_rows("mattimeik")
+        urls = {url for _, url, _ in rows}
+        self.assertIn("https://github.com/mattimeik", urls)
+        self.assertIn("https://www.instagram.com/mattimeik/", urls)
+        self.assertEqual(len(rows), len(selfaudit.USERNAME_PLATFORMS))
+
+    def test_invalid_username(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stderr(io.StringIO()):
+                code = selfaudit.main(["--username", "bad name!", "--outdir", tmp])
+            self.assertEqual(code, 2)
+
+    def test_username_mode_writes_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                code = selfaudit.main(["--username", "@mattimeik", "--outdir", str(out)])
+            self.assertEqual(code, 0)
+            self.assertIn("Pysy turvassa", buffer.getvalue())
+            text_files = list(out.glob("selfaudit_username_*.txt"))
+            self.assertEqual(len(text_files), 1)
+            self.assertIn(
+                "https://github.com/mattimeik",
+                text_files[0].read_text(encoding="utf-8"),
+            )
+            self.assertEqual(len(list(out.glob("selfaudit_username_*.html"))), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,11 +33,25 @@ Vahvistus on muistutus siitä, että työkalu on tarkoitettu vain omaan
 dataan. Se ei ole tekninen suoja, vaan osa käyttöehtoja. Automaatiossa
 voit ohittaa kyselyn `--own`-valitsimella.
 
+## Käyttäjänimen tarkistuslista
+
+Jos haluat tarkistaa oman käyttäjänimesi, voit tehdä siitä
+tarkistuslistan:
+
+```bash
+python3 selfaudit.py --username sinunkayttajanimesi
+```
+
+Työkalu ei hae sivuja eikä tarkista, onko tili olemassa. Se vain rakentaa
+linkit yleisimpiin profiileihin, jotka avaat itse. Näin näet, mitä kuka
+tahansa näkee kirjautumatta.
+
 ## Mitä se ei tee
 
 - Ei kirjaudu Discordiin eikä käytä tokenia.
 - Ei tee verkkohakuja.
-- Ei ota käyttäjänimeä eikä etsi ketään muuta.
+- Ei hae profiileja käyttäjänimellä eikä tarkista, onko tili olemassa.
+- Ei vaadi rootia eikä erillisiä asennuksia; pelkkä `python3` riittää.
 - Ei tuota listaa sharetracea tai muuta identiteetin selvitystä varten.
 
 Työkalu toimii siis vain dataan, jonka olet itse vienyt omasta tilistäsi.
@@ -82,6 +96,7 @@ Valitsimet:
 
 ```
 --data POLKU       Oman dataviennin tiedosto tai kansio
+--username NIMI    Tarkistuslista omalle käyttäjänimelle (ei hae tietoja)
 --own              Vahvista, että data on sinun (ohittaa OWN-kyselyn)
 --demo             Aja mukana tulevalla esimerkkidatalla
 --text TEKSTI      Skannaa yksi tekstipätkä

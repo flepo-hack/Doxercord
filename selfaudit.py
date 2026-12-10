@@ -20,7 +20,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 # Share links that carry a token identifying the account that created them.
 IDENTITY_LINKS: dict[str, tuple[str, re.Pattern[str]]] = {
@@ -178,6 +178,31 @@ WORK_HINT = re.compile(
 )
 CRYPTO_BTC = re.compile(r"\b(?:bc1[a-zA-HJ-NP-Z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
 CRYPTO_ETH = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
+
+USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
+USERNAME_ADVICE = (
+    "Avaa profiili kirjautumatta ja katso, mitä kuka tahansa näkee. "
+    "Tarkista bio, kuvat, linkit ja merkinnät."
+)
+USERNAME_PLATFORMS: list[tuple[str, str]] = [
+    ("Instagram", "https://www.instagram.com/{u}/"),
+    ("TikTok", "https://www.tiktok.com/@{u}"),
+    ("X/Twitter", "https://x.com/{u}"),
+    ("GitHub", "https://github.com/{u}"),
+    ("GitLab", "https://gitlab.com/{u}"),
+    ("Reddit", "https://www.reddit.com/user/{u}"),
+    ("YouTube", "https://www.youtube.com/@{u}"),
+    ("Twitch", "https://www.twitch.tv/{u}"),
+    ("Steam", "https://steamcommunity.com/id/{u}"),
+    ("Telegram", "https://t.me/{u}"),
+    ("Snapchat", "https://www.snapchat.com/add/{u}"),
+    ("LinkedIn", "https://www.linkedin.com/in/{u}"),
+    ("Pinterest", "https://www.pinterest.com/{u}/"),
+    ("SoundCloud", "https://soundcloud.com/{u}"),
+    ("Spotify", "https://open.spotify.com/user/{u}"),
+    ("Roblox", "https://www.roblox.com/users/profile?username={u}"),
+    ("Facebook", "https://www.facebook.com/{u}"),
+]
 
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 IPV4 = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
@@ -487,6 +512,57 @@ Tämä työkalu lukee vain paikallisen dataviennin. Käytä sitä vain omaan
 dataasi. Älä kerää tai tallenna muiden ihmisten tietoja.
 """
 
+
+def build_username_rows(username: str) -> list[tuple[str, str, str]]:
+    return [
+        (label, template.format(u=username), USERNAME_ADVICE)
+        for label, template in USERNAME_PLATFORMS
+    ]
+
+
+def write_username_text(path: Path, username: str, rows: list[tuple[str, str, str]]) -> None:
+    lines = [
+        f"selfaudit {VERSION} - käyttäjänimen tarkistuslista",
+        f"Aika : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"Nimi : {username}",
+        "",
+        "Tämä on tarkistuslista, ei haku. Työkalu ei avaa linkkejä eikä hae tietoja.",
+        "Avaa jokainen linkki itse ja katso, mitä siellä näkyy julkisesti.",
+        "",
+    ]
+    for label, url, advice in rows:
+        lines.append(f"[{label}] {url}")
+        lines.append(f"  {advice}")
+    lines.append("")
+    lines.append("Pysy turvassa! / Stay safe!")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def write_username_html(path: Path, username: str, rows: list[tuple[str, str, str]]) -> None:
+    items = "".join(
+        f"<li><strong>{escape(label)}</strong>: "
+        f'<a href="{escape(url)}">{escape(url)}</a>'
+        f"<br><small>{escape(advice)}</small></li>"
+        for label, url, advice in rows
+    )
+    html = f"""<!doctype html>
+<html lang="fi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>selfaudit - käyttäjänimen tarkistuslista</title>
+<style>
+body{{font-family:system-ui,sans-serif;margin:2rem auto;max-width:52rem;padding:0 1rem;line-height:1.6}}
+li{{margin-bottom:.8rem}}small{{color:#666}}a{{word-break:break-all}}
+</style></head><body>
+<h1>Käyttäjänimen tarkistuslista</h1>
+<p>Nimi: <strong>{escape(username)}</strong><br>
+Aika: {escape(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))}</p>
+<p>Tämä on tarkistuslista, ei haku. Työkalu ei avaa linkkejä eikä hae tietoja.
+Avaa jokainen linkki itse ja katso, mitä siellä näkyy julkisesti.</p>
+<ul>{items}</ul>
+<p><strong>Pysy turvassa! / Stay safe!</strong></p>
+</body></html>"""
+    path.write_text(html, encoding="utf-8")
+
 DEMO_TEXT = """Hei! Olen Matti Meikäläinen ja asun Helsingissä.
 Sähköposti: matti.meikalainen@example.fi, puhelin +358 40 123 4567.
 Instagram: https://www.instagram.com/matti_meikalainen/?igsh=abc
@@ -540,6 +616,9 @@ Takeout). Näin työkalua ei voi käyttää muiden ihmisten tarkkailuun.
    selfaudit --demo
    selfaudit --text "maili minun@example.fi"
 
+   Oman käyttäjänimen tarkistuslista (ei hae tietoja):
+   selfaudit --username sinunkayttajanimesi
+
 3. Käy löydökset läpi ja korjaa
    - poista tai muokkaa viestit, joissa on jakolinkki tai henkilötieto
    - poista vanhat profiilit ja postaukset
@@ -574,6 +653,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--data", type=Path, help="Oman dataviennin tiedosto tai kansio")
     parser.add_argument(
+        "--username",
+        help="Tee tarkistuslista omalle käyttäjänimelle (ei hae tietoja)",
+    )
+    parser.add_argument(
         "--own",
         action="store_true",
         help="Vahvista, että data on sinun (ohittaa OWN-kyselyn)",
@@ -597,6 +680,32 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.guide:
         print_guide()
+        return 0
+
+    if args.username:
+        username = args.username.strip().lstrip("@")
+        if not USERNAME_PATTERN.fullmatch(username):
+            print(
+                "Virheellinen käyttäjänimi. Sallitut merkit: A-Z, 0-9, . _ - (1-32).",
+                file=sys.stderr,
+            )
+            return 2
+        rows = build_username_rows(username)
+        outdir = (args.outdir or default_outdir()).expanduser()
+        outdir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        text_path = outdir / f"selfaudit_username_{username}_{stamp}.txt"
+        write_username_text(text_path, username, rows)
+        print(f"Käyttäjänimi: {username}")
+        print("Tarkistuslista (työkalu ei hae tietoja):")
+        for label, url, _ in rows:
+            print(f"  {label:12} {url}")
+        print(f"\nTekstiraportti: {text_path}")
+        if not args.no_html:
+            html_path = outdir / f"selfaudit_username_{username}_{stamp}.html"
+            write_username_html(html_path, username, rows)
+            print(f"HTML-raportti : {html_path}")
+        print("\nPysy turvassa! / Stay safe!")
         return 0
 
     if args.demo:
