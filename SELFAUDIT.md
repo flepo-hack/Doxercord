@@ -46,6 +46,15 @@ Työkalu ei hae sivuja eikä tarkista, onko tili olemassa. Se vain rakentaa
 linkit yleisimpiin profiileihin, jotka avaat itse. Näin näet, mitä kuka
 tahansa näkee kirjautumatta.
 
+Termuxissa linkkien kopioiminen on hankalaa, joten avaa HTML-raportti
+selaimessa:
+
+```bash
+python3 selfaudit.py --username sinunkayttajanimesi --open
+```
+
+Selaimessa linkit ovat napautettavia.
+
 ## Mitä se ei tee
 
 - Ei kirjaudu Discordiin eikä käytä tokenia.
@@ -102,6 +111,7 @@ Valitsimet:
 --text TEKSTI      Skannaa yksi tekstipätkä
 --outdir POLKU     Raporttien kansio
 --no-html          Vain tekstiraportti
+--open             Avaa HTML-raportti selaimessa
 --max-file-mb N    Ohita tätä suuremmat tiedostot (oletus 100)
 --guide            Näytä tarkistuslista
 --version          Versio

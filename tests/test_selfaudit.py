@@ -328,5 +328,34 @@ class UsernameChecklistTests(unittest.TestCase):
             self.assertEqual(len(list(out.glob("selfaudit_username_*.html"))), 1)
 
 
+class OpenReportTests(unittest.TestCase):
+    def test_open_report_uses_available_opener(self):
+        with mock.patch("selfaudit.shutil.which", return_value="/usr/bin/termux-open"), mock.patch(
+            "selfaudit.subprocess.run"
+        ) as run:
+            selfaudit.open_report(Path("report.html"))
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][0], "termux-open")
+
+    def test_open_report_falls_back_to_message(self):
+        with mock.patch("selfaudit.shutil.which", return_value=None):
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                selfaudit.open_report(Path("report.html"))
+            self.assertIn("Avaa raportti selaimessa", buffer.getvalue())
+
+    def test_open_flag_with_username_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            with mock.patch("selfaudit.open_report") as opener, contextlib.redirect_stdout(
+                io.StringIO()
+            ):
+                code = selfaudit.main(
+                    ["--username", "mattimeik", "--outdir", str(out), "--open"]
+                )
+            self.assertEqual(code, 0)
+            opener.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

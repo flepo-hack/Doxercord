@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import re
+import shutil
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -20,7 +22,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 # Share links that carry a token identifying the account that created them.
 IDENTITY_LINKS: dict[str, tuple[str, re.Pattern[str]]] = {
@@ -563,6 +565,18 @@ Avaa jokainen linkki itse ja katso, mitä siellä näkyy julkisesti.</p>
 </body></html>"""
     path.write_text(html, encoding="utf-8")
 
+
+def open_report(path: Path) -> None:
+    for opener in ("termux-open", "xdg-open", "open"):
+        if shutil.which(opener):
+            try:
+                subprocess.run([opener, str(path)], check=False)
+            except OSError:
+                continue
+            return
+    print(f"Avaa raportti selaimessa: {path}")
+
+
 DEMO_TEXT = """Hei! Olen Matti Meikäläinen ja asun Helsingissä.
 Sähköposti: matti.meikalainen@example.fi, puhelin +358 40 123 4567.
 Instagram: https://www.instagram.com/matti_meikalainen/?igsh=abc
@@ -619,6 +633,9 @@ Takeout). Näin työkalua ei voi käyttää muiden ihmisten tarkkailuun.
    Oman käyttäjänimen tarkistuslista (ei hae tietoja):
    selfaudit --username sinunkayttajanimesi
 
+   Avaa raportti suoraan selaimessa (linkit napautettavina):
+   selfaudit --username sinunkayttajanimesi --open
+
 3. Käy löydökset läpi ja korjaa
    - poista tai muokkaa viestit, joissa on jakolinkki tai henkilötieto
    - poista vanhat profiilit ja postaukset
@@ -666,6 +683,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--outdir", type=Path, help="Raporttien kansio")
     parser.add_argument("--no-html", action="store_true", help="Älä kirjoita HTML-raporttia")
     parser.add_argument(
+        "--open",
+        dest="open_report",
+        action="store_true",
+        help="Avaa HTML-raportti selaimessa",
+    )
+    parser.add_argument(
         "--max-file-mb",
         type=float,
         default=100.0,
@@ -705,6 +728,8 @@ def main(argv: list[str] | None = None) -> int:
             html_path = outdir / f"selfaudit_username_{username}_{stamp}.html"
             write_username_html(html_path, username, rows)
             print(f"HTML-raportti : {html_path}")
+            if args.open_report:
+                open_report(html_path)
         print("\nPysy turvassa! / Stay safe!")
         return 0
 
@@ -744,6 +769,8 @@ def main(argv: list[str] | None = None) -> int:
         html_path = outdir / f"selfaudit_{stamp}.html"
         write_html_report(html_path, source, files, findings)
         print(f"HTML-raportti : {html_path}")
+        if args.open_report:
+            open_report(html_path)
 
     print("\nRaportti sisältää henkilötietoja. Poista se, kun olet korjannut löydökset.")
     print("Pysy turvassa! / Stay safe!")
